@@ -1,0 +1,49 @@
+name: Kavo APK bauen
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Capacitor-Projekt anlegen
+        run: |
+          test -f www/index.html || { echo "Die Datei www/index.html fehlt"; exit 1; }
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/haptics@7
+          npx cap init "Kavo" de.julian.kavo --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: APK bauen
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Kavo.apk
+
+      - name: Release erstellen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v1.{0}', github.run_number) }}
+          name: Kavo ${{ github.ref_type == 'tag' && github.ref_name || format('v1.{0}', github.run_number) }}
+          files: Kavo.apk
