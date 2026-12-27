@@ -2,6 +2,7 @@ name: Kavo APK bauen
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -42,15 +43,20 @@ jobs:
 
       - name: App-Symbol einsetzen
         run: |
-          if [ -f kavo-icon.png ]; then
-            mkdir -p assets
-            cp kavo-icon.png assets/icon-only.png
-            cp kavo-icon.png assets/icon-background.png
-            if [ -f kavo-icon-vorne.png ]; then cp kavo-icon-vorne.png assets/icon-foreground.png; else cp kavo-icon.png assets/icon-foreground.png; fi
-            npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#1d1510' --iconBackgroundColorDark '#1d1510'
-          else
-            echo "kavo-icon.png fehlt, nehme das Standardsymbol"
-          fi
+          ICON=$(find . -name "kavo-icon.png" -not -path "./node_modules/*" -not -path "./android/*" | head -n 1)
+          if [ -z "$ICON" ]; then echo "kavo-icon.png fehlt im Repository. Bitte hochladen."; exit 1; fi
+          echo "Nehme $ICON als App-Symbol"
+          RES=android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            ordner=${d%%:*}; groesse=${d##*:}
+            mkdir -p $RES/mipmap-$ordner
+            rm -f $RES/mipmap-$ordner/ic_launcher*.png $RES/mipmap-$ordner/ic_launcher*.webp
+            convert "$ICON" -resize ${groesse}x${groesse} $RES/mipmap-$ordner/ic_launcher.png
+            convert "$ICON" -resize ${groesse}x${groesse} \( +clone -threshold -1 -negate -fill white -draw "circle $((groesse/2)),$((groesse/2)) $((groesse/2)),0" \) -alpha off -compose copy_opacity -composite $RES/mipmap-$ordner/ic_launcher_round.png
+            cp $RES/mipmap-$ordner/ic_launcher.png $RES/mipmap-$ordner/ic_launcher_foreground.png
+          done
+          ls -la $RES/mipmap-xxxhdpi
 
       - name: APK bauen
         working-directory: android
