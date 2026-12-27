@@ -11,6 +11,8 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      CI: true
     steps:
       - uses: actions/checkout@v4
 
@@ -27,7 +29,13 @@ jobs:
 
       - name: Capacitor-Projekt anlegen
         run: |
-          test -f www/index.html || { echo "Die Datei www/index.html fehlt"; exit 1; }
+          mkdir -p www
+          if [ ! -f www/index.html ]; then
+            DATEI=$(find . -name "*.html" -not -path "./node_modules/*" -not -path "./www/*" | head -n 1)
+            if [ -z "$DATEI" ]; then echo "Keine HTML-Datei im Repository gefunden. Lade Kavo-index.html hoch."; exit 1; fi
+            echo "Nehme $DATEI als App"
+            cp "$DATEI" www/index.html
+          fi
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/haptics@7
           npx cap init "Kavo" de.julian.kavo --web-dir www
