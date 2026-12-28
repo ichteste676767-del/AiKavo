@@ -36,10 +36,13 @@ jobs:
             cp "$DATEI" www/index.html
           fi
           npm init -y
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/haptics@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/haptics@7 @capacitor-community/speech-recognition@7 @capacitor-community/text-to-speech@6.1.0
           npx cap init "Kavo" de.julian.kavo --web-dir www
           npx cap add android
           npx cap sync android
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q RECORD_AUDIO $M || sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <queries><intent><action android:name="android.speech.RecognitionService" /></intent><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n    <application#' $M
+          grep -n "RECORD_AUDIO\|queries" $M
 
       - name: App-Symbol einsetzen
         run: |
